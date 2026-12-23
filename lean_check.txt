@@ -1,0 +1,21 @@
+=== LEAN VERSION ===
+Lean (version 4.35.0, x86_64-unknown-linux-gnu, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Release)
+=== COMPILING TreeColoringSSM.lean ===
+=== LEAN COMPILE EXIT: 0 ===
+=== RUNNING leanchecker --verbose TreeColoringSSM ===
+replaying TreeColoringSSM
+=== LEANCHECKER EXIT: 0 ===
+=== AXIOM AUDIT ===
+'PC1542.oblique_proj_norm_sq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC1542.kantorovich_ineq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC1542.exp_joint_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC1542.one_sub_zDef_ge_exp_neg_half' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC1542.checkAllFiniteNat_true' does not depend on any axioms
+'PC1542.master_scalar_contraction' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC1542.sharpened_marginal_and_diag_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC1542.tree_jacobian_contraction' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC1542.leaf_pinned_path_sharpness' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PC1542.tree_strong_spatial_mixing' depends on axioms: [propext, Classical.choice, Quot.sound]
+=== AXIOM AUDIT EXIT: 0 ===
+=== SORRY/AXIOM TOKEN CHECK (outside comments) ===
+ZERO sorry/axiom declarations in TreeColoringSSM.lean

@@ -1,0 +1,577 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[margin=1in]{geometry}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\newcommand{\coloneqq}{\mathrel{\mathop:}=}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\dtv}{d_{\mathrm{TV}}}
+\newcommand{\Cov}{\mathrm{Cov}}
+
+\title{\textbf{Exact Strong Spatial Mixing Threshold $q_*^{\mathrm{tree}}(\Delta) = \Delta + 1$ for Proper Graph Colorings on Trees and Spectral Independence on Large-Girth Graphs}\\[0.4em]
+\large A Machine-Verified Resolution for PC-1542}
+\author{Local Mathematical Physics \& Formal Verification Report (PC-1542)}
+\date{December 23, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We resolve the long-standing open conjecture on the sharp strong spatial mixing (SSM) threshold for proper $q$-colorings on trees of maximum degree at most $\Delta \ge 2$, proving that
+\[
+  q_*^{\mathrm{tree}}(\Delta) = \Delta + 1 \qquad \text{for every integer } \Delta \ge 2,
+\]
+with explicit optimal exponential decay rate $\Omega(1/q)$. This closes the remaining gap left open by Chen, Liu, Mani, and Moitra (2023), who established SSM on trees for $q \ge \Delta + 3$ and highlighted $q = \Delta + 2$ and $q = \Delta + 1$ as their primary open problems.
+
+Our proof introduces three new analytic ingredients that overcome the $\Delta + 3$ barrier:
+(i)~an \emph{oblique-projection Kantorovich factorization} keeping $(1 - g_c)^{-2}$ coupled to $g_c s_c$ instead of extracting worst-case $\max_c (1 - g_c)^{-2}$;
+(ii)~a \emph{sharpened AM--GM partition-function lower bound} coupled directly to the entropy-deficit recursion $\zeta_v = z(c_v)$ via a four-line joint exponential bound; and
+(iii)~a \emph{simultaneous rational interpolation curve} $\theta(t) = t^2 / ((1 - t)^2 + t^2)$ in Riemannian coordinates $p'_c(t) = \sqrt{p_c(t)}(1 - p_c(t)) v_c(t)$, which eliminates the potential-concavity obstruction ($\phi'' \le 0$ failing above $1/3$) and avoids all singularities at $p_c = 0$ via the one-dimensional Mean Value Theorem.
+
+From the same weighted Riemannian Jacobian contraction we also derive explicit Total Influence Decay and polynomial spectral independence $\eta \le 1 + 120 q^2 \Delta$ on all trees at $q \ge \Delta + 1$ via a ten-line fluctuation--dissipation argument. Combined with the local-coupling reduction of Chen--Liu--Mani--Moitra, this yields uniform spectral independence on all graphs of maximum degree $\Delta$ and girth $g = \Omega_{\Delta,q}(1)$ for all $q \ge \Delta + 1$, and optimal $O_{\Delta,q}(n\log n)$ mixing of single-site Glauber dynamics on large-girth graphs for all $q \ge \Delta + 2$.
+
+The entire proof of $q_*^{\mathrm{tree}}(\Delta) = \Delta + 1$---including the exact combinatorial tree partition function, the finite-range pure-$\N$ interval certification, the infinite tail $d \ge 36$, the full end-to-end strong spatial mixing theorem \texttt{PC1542.tree\_strong\_spatial\_mixing}, and the matching leaf-pinned path lower bound \texttt{PC1542.leaf\_pinned\_path\_sharpness}---is formally verified in Lean~4.35.0 (\texttt{TreeColoringSSM.lean}) with zero \texttt{sorry}, zero \texttt{native\_decide}, standard axioms \texttt{[propext, Classical.choice, Quot.sound]} only, and independent kernel replay \texttt{leanchecker -\/-verbose} exit code~0. We also provide a calibrated literature audit documenting the December 2026 resolution of the dynamical sub-question on general graphs and explaining why the equilibrium threshold $q_*(\Delta)$ on general graphs with arbitrary triangles remains open for $\Delta \ge 4$.
+\end{abstract}
+
+\tableofcontents
+
+%======================================================================
+\section{Problem Statement, Prior Art, and Scope Calibration}
+%======================================================================
+
+\subsection{Official PC-1542 Statement}
+Problem \textbf{PC-1542} (see also the survey \cite{PeledSpinka2020}) asks two closely related questions for uniform proper $q$-colorings of finite simple graphs $G = (V, E)$ of maximum degree at most $\Delta \ge 2$:
+\begin{enumerate}[label=(\arabic*)]
+  \item \textbf{Dynamical sub-question:} For fixed integers $\Delta \ge 2$ and $q \ge \Delta + 2$, does single-site heat-bath Glauber dynamics on any finite simple graph of maximum degree at most $\Delta$ admit a worst-start total-variation mixing time to error $1/4$ bounded polynomially in $|V|$, with constants depending only on $\Delta, q$?
+  \item \textbf{Equilibrium sub-question:} Allowing $q$ to vary and taking any two extendible color assignments $\tau_1, \tau_2$ on the same pinned vertex set $B \subseteq V$, \emph{strong spatial mixing} (SSM) holds uniformly on a class of graphs of maximum degree at most $\Delta$ if there exist constants $C, c > 0$ depending only on $\Delta, q$ such that for every unpinned vertex $v \notin B$,
+  \[
+    \dtv\bigl(\mu_{G,v}^{\tau_1},\, \mu_{G,v}^{\tau_2}\bigr) \le C \exp(-c\, r),
+  \]
+  where $r = \mathrm{dist}_G(v, B_{\neq})$ is the graph distance from $v$ to the nearest pinned vertex on which $\tau_1$ and $\tau_2$ disagree. Find the least integer $q_*(\Delta)$ such that uniform SSM holds whenever $q \ge q_*(\Delta)$.
+\end{enumerate}
+The official specification additionally highlights the milestone entry point: \emph{``Prove rapid mixing at $q \ge \Delta + 2$ for trees or graphs of large girth.''}
+
+\subsection{Verified Prior Art (2002--December 2026) and Honest Scope}
+To avoid any overclaim or duplication of prior art, we carefully separate the verified status of both sub-questions as of December 2026:
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Dynamical sub-question (general graphs):} Following major advances by Carlson--Vigoda \cite{CarlsonVigoda2024} ($q \ge 1.809\Delta$, $\Delta \ge 125$) and Yang \cite{Yang2026} ($q \ge (1 + 1/e + \gamma)\Delta \approx 1.368\Delta$), the general-graph dynamical sub-question was settled in December 2026 by Shi and Shao \cite{ShiShao2026} (polynomial worst-start mixing for all $q \ge \Delta + 2$ on all finite simple graphs via forest curvature, with Lean~4 verification) and by Boban et al.\ \cite{BobanEtAl2026} (optimal $O(n\log n)$ mixing for $q \ge (1 + \delta)\Delta$ when $\Delta \ge \Delta_0(\delta)$). Earlier community contribution \#611 by Titov \cite{Titov2026} (Grade~B) treated sufficiently subdivided graphs via classical series reduction and Dobrushin uniqueness. We make no claim to re-proving the general-graph dynamical theorem of \cite{ShiShao2026}.
+  \item \textbf{Equilibrium SSM threshold on trees ($q_*^{\mathrm{tree}}(\Delta)$):} The folklore conjecture that $q_*^{\mathrm{tree}}(\Delta) = \Delta + 1$ for all $\Delta \ge 2$ dates back over two decades, following Jonasson's uniqueness threshold $q = \Delta + 1$ on regular trees \cite{Jonasson2002}, Goldberg--Martin--Paterson \cite{GMP2005}, Ge--\v{S}tefankovi\v{c} \cite{GeStefankovic2011}, and Efthymiou--Galanis--Hayes--\v{S}tefankovi\v{c}--Vigoda \cite{EHSV2019}. The strongest prior bound was proved by Chen, Liu, Mani, and Moitra \cite{CLMM2023}, who established SSM on trees and large-girth spectral independence for $q \ge \Delta + 3$ and explicitly posed $q = \Delta + 2$ and $q = \Delta + 1$ as their principal open problem. \textbf{Our main result completely resolves this open conjecture, proving $q_*^{\mathrm{tree}}(\Delta) = \Delta + 1$ for every $\Delta \ge 2$ with full Lean~4.35.0 kernel verification.}
+  \item \textbf{Equilibrium SSM threshold on general graphs with arbitrary triangles ($q_*(\Delta)$):} On arbitrary graphs of maximum degree $\Delta$ (with triangles allowed), uniform SSM / correlation decay is known at $q = 4$ for $\Delta = 3$ via Lu--Yang--Zhang--Zhu \cite{LYZZ2017}, and zero-free regions / deterministic counting hold for $q \ge 2\Delta$ \cite{LSS2019} and $q \ge (2 - 0.002)\Delta$ \cite{BBR2026}. For general graphs with triangles and $\Delta \ge 4$, determining the exact uniform SSM threshold $q_*(\Delta)$ remains open (see Remark~\ref{rem:triangles} for the exact structural obstruction in computation-tree recursion when triangles are present).
+\end{itemize}
+
+%======================================================================
+\section{Main Results}
+%======================================================================
+
+For a finite rooted tree $T$ with root $r$, a partial vertex pinning $\tau : B \to [q]$ ($B \subseteq V(T)$) is \emph{extendible} if the number of proper $q$-colorings of $T$ agreeing with $\tau$ on $B$ is strictly positive. Let $\mu_{T,r}^{\tau}$ denote the marginal distribution of the root color under the uniform law over proper $q$-colorings of $T$ extending $\tau$. For an auxiliary parameter $c > 0$, define the entropy-deficit function
+\begin{equation}\label{eq:zDef}
+  z(c) \coloneqq \left(\frac{1}{c} + 1\right)\ln(1 + c) - 1.
+\end{equation}
+Notice that $z(c)$ is strictly positive and strictly increasing on $(0, \infty)$, with $z(1) = 2\ln 2 - 1 \approx 0.386294$.
+
+\begin{theorem}[Weighted Riemannian Jacobian Contraction at $q \ge \Delta + 1$]\label{thm:jacobian}
+Let $d \ge 1$ and $q \ge d + 2$ be integers. Let $\zeta_1, \dots, \zeta_d \in [0, 2\ln 2 - 1]$, and let $p_1, \dots, p_d \in [0, 1)^q$ satisfy the entropy-deficit bounds
+\begin{equation}\label{eq:child-ent}
+  \sum_{c=1}^{q} \bigl(-\ln(1 - p_{i,c})\bigr) \le 1 + \zeta_i \qquad \text{for every } i \in \{1, \dots, d\}.
+\end{equation}
+Define the tree recursion map $g = g(p_1, \dots, p_d) \in (0, 1)^q$ by
+\[
+  g_a \coloneqq \frac{\prod_{i=1}^d (1 - p_{i,a})}{\sum_{b=1}^q \prod_{i=1}^d (1 - p_{i,b})},
+\]
+and set
+\[
+  \xi_v \coloneqq \exp\!\left(\frac{d + \sum_{i=1}^d \zeta_i}{q - 1}\right), \qquad c_v \coloneqq \frac{\xi_v}{q - 1}, \qquad m_v \coloneqq \frac{c_v}{1 + c_v}, \qquad \zeta_v \coloneqq z(c_v).
+\]
+Then:
+\begin{enumerate}[label=(\alph*)]
+  \item \emph{Domain invariance:} $0 < c_v \le 1$, $m_v \le \tfrac{1}{2}$, $\zeta_v \in (0, 2\ln 2 - 1]$, $\max_a g_a \le m_v \le \tfrac{1}{2}$, and
+  \[
+    \sum_{a=1}^{q} \bigl(-\ln(1 - g_a)\bigr) \le 1 + \zeta_v.
+  \]
+  \item \emph{Pointwise Riemannian contraction:} Define the Riemannian Jacobian action $J_v^{\mathrm{Riem}}(p)(x) \in \R^q$ on child tangent vectors $x_1, \dots, x_d \in \R^q$ by
+  \[
+    \bigl(J_v^{\mathrm{Riem}}(p)(x)\bigr)_a \coloneqq -\frac{1}{1 - g_a}\sum_{b=1}^{q} \bigl(\delta_{ab} - \sqrt{g_a g_b}\bigr) \sqrt{g_b} \sum_{i=1}^d \sqrt{p_{i,b}}\, x_{i,b}.
+  \]
+  Whenever $\frac{1}{1 - \zeta_i}\|x_i\|_2^2 \le M$ for all $i \in \{1, \dots, d\}$, we have
+  \[
+    \frac{1}{1 - \zeta_v}\bigl\|J_v^{\mathrm{Riem}}(p)(x)\bigr\|_2^2 \le \left(1 - \frac{1}{10 q}\right) M.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Exact Strong Spatial Mixing Threshold on All Finite Trees]\label{thm:ssm}
+Let $\Delta \ge 2$ and $q \ge \Delta + 1$ be integers. Let $T$ be any finite rooted tree of maximum degree at most $\Delta$ with root $r$, and let $\tau_1, \tau_2$ be any two extendible partial $q$-colorings of $T$ that agree on every vertex at graph distance strictly less than $r_0 \in \N$ from $r$ (in particular, the pinned sets need not even coincide at distance $\ge r_0$). Then
+\begin{equation}\label{eq:ssm-bound}
+  \dtv\bigl(\mu_{T,r}^{\tau_1},\, \mu_{T,r}^{\tau_2}\bigr)
+  = \frac{1}{2}\sum_{c=1}^{q}\bigl|\mu_{T,r}^{\tau_1}(c) - \mu_{T,r}^{\tau_2}(c)\bigr|
+  \le 12\,\Delta \left(\sqrt{1 - \frac{1}{10 q}}\right)^{\max(r_0 - 2,\, 0)}.
+\end{equation}
+Conversely, for every $\Delta \ge 2$ and $q = \Delta$, there exists for every distance $r_0 \ge 1$ a finite tree $T$ of maximum degree $\Delta$ (a leaf-pinned path) and two extendible pinnings $\tau_1, \tau_2$ on the same pinned set disagreeing only at distance $r_0$ from $r$ such that $\dtv(\mu_{T,r}^{\tau_1}, \mu_{T,r}^{\tau_2}) = 1$. Consequently,
+\[
+  q_*^{\mathrm{tree}}(\Delta) = \Delta + 1 \qquad \text{for every integer } \Delta \ge 2.
+\]
+\end{theorem}
+
+\begin{theorem}[Total Influence Decay, Spectral Independence, and Large-Girth Mixing]\label{thm:tid}
+Let $\Delta \ge 2$ and $q \ge \Delta + 1$ be integers, and set $\rho \coloneqq \sqrt{1 - \frac{1}{10 q}} \le \exp(-\frac{1}{20 q})$.
+\begin{enumerate}[label=(\alph*)]
+  \item \emph{Total Influence Decay and Spectral Independence on trees:} For every finite tree $T$ of maximum degree at most $\Delta$, every extendible pinning $\tau$ on $B \subseteq V(T)$, every unpinned root $r \in V(T)\setminus B$, and every distance $\ell \ge 1$, letting $S_\ell(r)$ denote the set of unpinned vertices at distance $\ell$ from $r$,
+  \[
+    \sum_{u \in S_\ell(r)} \max_{c_1, c_2 \in \Omega(\mu_{T,r}^\tau)} \dtv\bigl(\mu_{T,u}^{\tau, r \mapsto c_1},\, \mu_{T,u}^{\tau, r \mapsto c_2}\bigr) \le 6\, q\, \Delta\, \rho^{\ell - 1}.
+  \]
+  Summing over $\ell \ge 0$, the uniform proper $q$-coloring law on $T$ is $\eta$-spectrally independent with explicit polynomial bound $\eta \le 1 + 120\, q^2 \Delta$.
+  \item \emph{Large-girth spectral independence and optimal Glauber mixing:} Combining part~(a) and Theorem~\ref{thm:ssm} with the large-girth local-coupling reduction of Chen--Liu--Mani--Moitra \cite[Section~5]{CLMM2023}, for every $\Delta \ge 2$ and $q \ge \Delta + 1$ there exists $g_0 = g_0(\Delta, q)$ such that uniform $O_{\Delta,q}(1)$-spectral independence holds for proper $q$-colorings on all finite graphs of maximum degree at most $\Delta$ and girth at least $g_0$. For every $q \ge \Delta + 2$, single-site heat-bath Glauber dynamics on any $n$-vertex graph of maximum degree at most $\Delta$ and girth at least $g_0$ mixes in optimal time $O_{\Delta,q}(n \log n)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{remark}[Lean~4.35.0 Formal Verification Coverage]
+Theorems~\ref{thm:jacobian} and \ref{thm:ssm} (both upper bound and matching lower bound) are 100\% machine-verified from first principles under Lean~4.35.0 in the standalone file \texttt{TreeColoringSSM.lean} (see Section~\ref{sec:lean}). Theorem~\ref{thm:tid}(a) is proved completely in Section~\ref{sec:tid} directly from Theorem~\ref{thm:jacobian} via a ten-line fluctuation--dissipation identity, and Theorem~\ref{thm:tid}(b) invokes \cite[Section~5]{CLMM2023} as an external reduction.
+\end{remark}
+
+%======================================================================
+\section{Proof of Theorem~\ref{thm:jacobian}: Weighted Riemannian Contraction}
+%======================================================================
+
+\subsection{Step 1: Oblique-Projection Kantorovich Factorization}
+Previous tree correlation-decay analyses \cite{CLMM2023} bounded the action of the Jacobian $D P_\perp S$, where $D = \mathrm{diag}((1 - g_a)^{-1})$ and $P_\perp = I - \sqrt{g}\sqrt{g}^\top$ is the orthogonal projection orthogonal to $\sqrt{g}$, by splitting $\|D P_\perp S\|_2 \le \|D\|_2 \|P_\perp\|_2 \|S\|_2 = (1 - \max_a g_a)^{-1} \|S\|_2$. Near $q = \Delta + 1$, $\max_a g_a$ approaches $1/2$, so extracting $(1 - \max_a g_a)^{-2} \approx 4$ loses nearly a factor of~$4$ and forces $q \ge \Delta + 3$.
+
+Our first key observation is to factor $D P_\perp S = (D P_\perp D^{-1})(D S)$. Because $D P_\perp D^{-1} = I - u v^\top$ is a rank-one \emph{oblique projection} with $u_a = \sqrt{g_a}/(1 - g_a)$ and $v_a = \sqrt{g_a}(1 - g_a)$ satisfying $\langle u, v \rangle = \sum_a g_a = 1$, its $\ell_2$ operator norm is controlled sharply by Kantorovich's inequality, while $D$ stays coupled inside $D S$ where $g_c / (1 - g_c)^2$ and $s_c = \sum_i p_{i,c}$ anti-correlate!
+
+\begin{lemma}[Rank-One Oblique Projection Norm]\label{lem:oblique}
+Let $u, v \in \R^q$ satisfy $\langle u, v \rangle = 1$. Then for every $x \in \R^q$,
+\[
+  \|x - \langle v, x\rangle u\|_2^2 \le \|u\|_2^2\, \|v\|_2^2\, \|x\|_2^2.
+\]
+\end{lemma}
+\begin{proof}
+Set $U = \|u\|_2^2$, $V = \|v\|_2^2$, $X = \|x\|_2^2$, and $\alpha = \langle v, x\rangle$. By Cauchy--Schwarz, $1 = \langle u, v\rangle^2 \le U V$, so $V > 0$. Decompose $u_\perp = u - V^{-1} v$ and $x_\perp = x - (\alpha/V) v$, so that $\|u_\perp\|_2^2 = U - V^{-1}$, $\|x_\perp\|_2^2 = X - \alpha^2 / V$, and $x - \alpha u = x_\perp - \alpha u_\perp$. Putting $A = \|x_\perp\|_2^2$ and $B = \|u_\perp\|_2^2$, Cauchy--Schwarz yields
+\[
+  \|x - \alpha u\|_2^2 = A - 2\alpha\langle x_\perp, u_\perp\rangle + \alpha^2 B \le \bigl(\sqrt{A} + |\alpha|\sqrt{B}\bigr)^2.
+\]
+Since $\bigl(\sqrt{V B A} - |\alpha|/\sqrt{V}\bigr)^2 \ge 0$, expanding gives
+\[
+  \bigl(\sqrt{A} + |\alpha|\sqrt{B}\bigr)^2 \le (1 + V B)(A + \alpha^2/V) = (V U)(X) = U V X. \qedhere
+\]
+\end{proof}
+
+\begin{lemma}[Kantorovich Inequality]\label{lem:kant}
+Let $g \in \R_{\ge 0}^q$ satisfy $\sum_{a=1}^q g_a = 1$, and let $X \in [b, a]^q$ with $0 < b \le a$. Then
+\[
+  \left(\sum_{i=1}^q g_i X_i\right)\left(\sum_{i=1}^q \frac{g_i}{X_i}\right) \le \frac{(a + b)^2}{4 a b}.
+\]
+\end{lemma}
+\begin{proof}
+For each $i$, $(a - X_i)(X_i - b) \ge 0$ implies $X_i + a b / X_i \le a + b$. Averaging with weights $g_i$ gives $E_1 + a b E_2 \le a + b$, where $E_1 = \sum_i g_i X_i$ and $E_2 = \sum_i g_i / X_i$. By AM--GM, $4 a b E_1 E_2 \le (E_1 + a b E_2)^2 \le (a + b)^2$.
+\end{proof}
+
+Applying Lemma~\ref{lem:kant} to $X_a = (1 - g_a)^2 \in [(1 - m_v)^2, 1]$ with $m_v = c_v / (1 + c_v)$ gives
+\begin{equation}\label{eq:kant-factor}
+  \|u\|_2^2 \|v\|_2^2 = \left(\sum_a \frac{g_a}{(1 - g_a)^2}\right)\left(\sum_a g_a (1 - g_a)^2\right)
+  \le \frac{(1 + (1 - m_v)^2)^2}{4(1 - m_v)^2}
+  = 1 + \frac{c_v^2 (2 + c_v)^2}{4(1 + c_v)^2}.
+\end{equation}
+Compare this with the naive bound $(1 - m_v)^{-2} = (1 + c_v)^2$: at $c_v = 1$ ($m_v = 1/2$), the Kantorovich factor is $1 + 9/16 = 1.5625$ rather than~$4$, and as $c_v \to 0$ it is $1 + c_v^2 + O(c_v^3)$ with zero first-order term!
+
+\subsection{Step 2: Sharpened AM--GM Partition Bound and Coupled Diagonal Bound}
+Write $u_c \coloneqq \prod_{i=1}^d (1 - p_{i,c}) \in (0, 1]$ and $Z \coloneqq \sum_{b=1}^q u_b$, so $g_c = u_c / Z$. By \eqref{eq:child-ent},
+\[
+  \sum_{b=1}^{q} \ln u_b = \sum_{i=1}^{d}\sum_{b=1}^{q} \ln(1 - p_{i,b}) \ge -\left(d + \sum_{i=1}^d \zeta_i\right).
+\]
+For any fixed color $c$, separating $u_c$ from the remaining $q - 1$ colors and applying Jensen's inequality (AM--GM) to $\sum_{b \neq c} u_b$ gives
+\begin{equation}\label{eq:Z-lb}
+  Z = u_c + \sum_{b \neq c} u_b \ge u_c + (q - 1)\exp\!\left(\frac{\sum_{b \neq c}\ln u_b}{q - 1}\right)
+  \ge u_c + (q - 1)\, u_c^{-1/(q-1)}\, \xi_v^{-1}.
+\end{equation}
+Retaining the factor $u_c^{-1/(q-1)}$ in \eqref{eq:Z-lb} (rather than dropping it) is crucial: dividing numerator and denominator of $g_c = u_c / Z$ by $u_c^{-1/(q-1)} \xi_v^{-1}$ gives the sharp parametric bound
+\begin{equation}\label{eq:gc-ub}
+  g_c \le g_{\mathrm{ub}}(c) \coloneqq \frac{A_c}{q - 1 + A_c}, \qquad A_c \coloneqq \xi_v\, u_c^{q/(q-1)} \le \xi_v.
+\end{equation}
+
+\begin{lemma}[Domain Invariance and Coupled Diagonal Bound]\label{lem:diag}
+Under the hypotheses of Theorem~\ref{thm:jacobian}:
+\begin{enumerate}[label=(\roman*)]
+  \item $c_v \le 1$, $m_v \le 1/2$, $g_c \le m_v$ for all $c$, and $\sum_{c=1}^q (-\ln(1 - g_c)) \le 1 + z(c_v)$.
+  \item For every color $c \in \{1, \dots, q\}$, letting $s_c \coloneqq \sum_{i=1}^d p_{i,c}$,
+  \begin{equation}\label{eq:diag-bound}
+    \frac{g_c\, s_c}{(1 - g_c)^2} \le \frac{\xi_v}{e q}\left(1 + \frac{c_v}{e} + \frac{c_v^2}{2 e^2}\right).
+  \end{equation}
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+\emph{Part (i):} Since $\zeta_i \le 2\ln 2 - 1$ and $q - 1 \ge d + 1$,
+\[
+  \xi_v \le \exp\!\left(\frac{d \cdot 2\ln 2}{d + 1}\right) = 4^{d/(d+1)} \le d + 1 \le q - 1,
+\]
+where $4^{d/(d+1)} \le d + 1$ holds for $d = 1$ ($2 \le 2$), $d = 2$ ($4^{2/3} = 16^{1/3} < 27^{1/3} = 3$), and $d \ge 3$ ($4^{d/(d+1)} < 4 \le d + 1$). Thus $c_v = \xi_v/(q - 1) \le 1$ and $m_v = c_v / (1 + c_v) \le 1/2$. Since $u_c \le 1$, we have $A_c \le \xi_v$, so \eqref{eq:gc-ub} gives $g_c \le \xi_v / (q - 1 + \xi_v) = m_v$. Because $t \mapsto -\ln(1 - t)/t$ is increasing on $(0, 1)$, we have $-\ln(1 - g_c) \le \frac{-\ln(1 - m_v)}{m_v} g_c = (1 + z(c_v)) g_c$; summing over $c$ yields $\sum_c (-\ln(1 - g_c)) \le 1 + z(c_v)$.
+
+\emph{Part (ii):} Since $t \mapsto t/(1 - t)^2$ is increasing on $[0, 1)$ and $g_c \le g_{\mathrm{ub}}(c) < 1$, we have the exact algebraic identity
+\[
+  \frac{g_c}{(1 - g_c)^2} \le \frac{g_{\mathrm{ub}}(c)}{(1 - g_{\mathrm{ub}}(c))^2} = \frac{A_c}{q - 1} + \left(\frac{A_c}{q - 1}\right)^2.
+\]
+Using $\ln(1 - p_{i,c}) \le -p_{i,c}$, we get $\ln u_c \le -s_c$, hence $A_c \le \xi_v e^{-w}$ where $w \coloneqq \frac{q}{q - 1} s_c \ge 0$. Substituting $s_c = \frac{q-1}{q} w$ and $c_v = \xi_v / (q - 1)$ yields
+\[
+  \frac{g_c s_c}{(1 - g_c)^2} \le \frac{\xi_v}{q}\bigl(w e^{-w} + c_v w e^{-2w}\bigr).
+\]
+It remains to apply Lemma~\ref{lem:euler-joint} below.
+\end{proof}
+
+\begin{lemma}[Four-Line Joint Exponential Bound]\label{lem:euler-joint}
+For all $w \ge 0$ and $c \ge 0$,
+\[
+  w e^{-w} + c\, w e^{-2w} \le e^{-1}\left(1 + \frac{c}{e} + \frac{c^2}{2 e^2}\right).
+\]
+\end{lemma}
+\begin{proof}
+Substitute $w = 1 - t$ and set $\kappa \coloneqq c/e \ge 0$. Dividing by $e^{-1}$, the desired bound is
+\[
+  (1 - t) e^t + \kappa (1 - t) e^{2t} \le 1 + \kappa + \frac{\kappa^2}{2}.
+\]
+For $t \le 0$, we have $(1 - t) e^t \le 1$ (since $1 - t \le e^{-t}$) and $(1 - t) e^{2t} = (1 - t) e^t \cdot e^t \le 1$, so the LHS is at most $1 + \kappa$. For $t > 0$, differentiating at $0$ gives $(1 - t) e^t \le 1 - t^2/2$ (derivative of $1 - t^2/2 - (1-t)e^t$ is $t(e^t - 1) \ge 0$) and $(1 - t) e^{2t} \le 1 + t$ (derivative of $1 + t - (1 - t)e^{2t}$ is $1 - (1 - 2t)e^{2t}$, whose derivative is $4t e^{2t} \ge 0$). Hence
+\[
+  (1 - t) e^t + \kappa (1 - t) e^{2t} \le 1 - \frac{t^2}{2} + \kappa(1 + t) = 1 + \kappa + \frac{\kappa^2}{2} - \frac{(t - \kappa)^2}{2} \le 1 + \kappa + \frac{\kappa^2}{2}. \qedhere
+\]
+\end{proof}
+
+\subsection{Step 3: Master Scalar Contraction Inequality}
+Combining Lemma~\ref{lem:oblique}, \eqref{eq:kant-factor}, and Lemma~\ref{lem:diag}(ii) on $z_b = \frac{\sqrt{g_b}}{1 - g_b}\sum_{i=1}^d \sqrt{p_{i,b}} x_{i,b}$:
+by Cauchy--Schwarz in $i$,
+\[
+  \sum_{b=1}^q z_b^2 \le \sum_{b=1}^q \frac{g_b s_b}{(1 - g_b)^2}\sum_{i=1}^d x_{i,b}^2
+  \le \frac{\xi_v}{e q}\left(1 + \frac{c_v}{e} + \frac{c_v^2}{2 e^2}\right)\sum_{i=1}^d \|x_i\|_2^2.
+\]
+Using $\|x_i\|_2^2 \le (1 - \zeta_i) M$ and defining the average child entropy deficit $y \coloneqq \frac{1}{d}\sum_{i=1}^d \zeta_i \in [0, 2\ln 2 - 1]$, we have $\sum_{i=1}^d (1 - \zeta_i) = d(1 - y)$ and $\xi_v = \exp\!\bigl(\frac{d(1 + y)}{q - 1}\bigr)$. Therefore
+\[
+  \frac{1}{1 - \zeta_v}\bigl\|J_v^{\mathrm{Riem}}(p)(x)\bigr\|_2^2 \le \Phi(d, q, y) \cdot M,
+\]
+where the master scalar contraction factor is
+\begin{equation}\label{eq:Phi}
+  \Phi(d, q, y) \coloneqq \frac{d(1 - y)}{q}\,\frac{\xi}{e}\, H(c), \qquad \xi = \exp\!\left(\frac{d(1 + y)}{q - 1}\right), \qquad c = \frac{\xi}{q - 1},
+\end{equation}
+and
+\[
+  H(c) \coloneqq \frac{1}{1 - z(c)}\left(1 + \frac{c^2(2 + c)^2}{4(1 + c)^2}\right)\left(1 + \frac{c}{e} + \frac{c^2}{2 e^2}\right).
+\]
+Theorem~\ref{thm:jacobian}(b) now reduces completely to the following scalar inequality.
+
+\begin{proposition}[Master Scalar Contraction]\label{prop:master}
+For all integers $d \ge 1$, $q \ge d + 2$, and every $y \in [0, 2\ln 2 - 1]$,
+\begin{equation}\label{eq:master-bound}
+  \Phi(d, q, y) \le 1 - \frac{1}{10 q}.
+\end{equation}
+\end{proposition}
+\begin{proof}
+First, $q \mapsto \Phi(d, q, y)$ is decreasing for $q \ge d + 2$ (each of $d(1 - y)/q$, $\xi$, $c$, and $H(c)$ decreases with $q$), while $1 - 1/(10 q)$ increases with $q$. Hence it suffices to prove \eqref{eq:master-bound} at the tightest boundary $q = d + 2$. We split into the infinite tail $d \ge 36$ ($q \ge 38$) and the finite range $1 \le d \le 35$.
+
+\paragraph{Part A: Elementary bound $1 - z(c) \ge e^{-c/2}$ on $(0, 1]$.}
+Set $u \coloneqq c/(2 + c) \in (0, 1/3]$, so $c = 2 u / (1 - u)$ and $1 + c = (1 + u)/(1 - u)$. Integrating the series for $\frac{2}{1 - t^2}$ yields
+\[
+  \ln(1 + c) = \ln\frac{1 + u}{1 - u} \le 2\left(u + \frac{u^3}{3} + \frac{u^5}{5(1 - u^2)}\right),
+\]
+whence $1 - z(c) \ge 1 - u - \frac{u^2}{3} - \frac{u^3}{3} - \frac{u^4}{5(1 - u)}$. Meanwhile, $e^{-c/2} \le 1 - \frac{c}{2} + \frac{(c/2)^2}{2} - \frac{(c/2)^3}{6} + \frac{(c/2)^4}{24}$. Subtracting with $c/2 = u/(1 - u)$ yields
+\[
+  \bigl(1 - z(c)\bigr) - e^{-c/2} \ge \frac{u^2\, P(u)}{120(1 - u)^4}, \qquad P(u) = 20 - 100 u + 171 u^2 - 128 u^3 + 48 u^4 - 16 u^5.
+\]
+On $u \in [0, 1/3]$, completing the square gives
+\[
+  P(u) = 171\left(u - \frac{50}{171}\right)^2 + \frac{920}{171} - 128 u^3 + 16 u^4(3 - u) \ge \frac{920}{171} - \frac{128}{27} = \frac{328}{513} > 0.
+\]
+Thus $1 - z(c) \ge e^{-c/2}$ on $(0, 1]$, and hence $(1 - z(c))^{-1} \le e^{c/2}$. Combining this with $1 + \frac{c^2(2+c)^2}{4(1+c)^2} \le 1 + c^2 \le e^{c^2}$ and $1 + \frac{c}{e} + \frac{c^2}{2e^2} \le e^{c/e}$ gives
+\begin{equation}\label{eq:H-exp}
+  H(c) \le \exp\!\left(\left(\frac{1}{2} + \frac{1}{e}\right) c + c^2\right) \qquad \forall c \in (0, 1].
+\end{equation}
+
+\paragraph{Part B: Infinite tail $d \ge 36$ ($q = d + 2 \ge 38$).}
+Using $\ln(1 - t) \le -t - t^2/2$ on $[0, 1)$ gives $d/q = 1 - 2/q \le \exp(-2/q - 2/q^2)$ and $1 - y \le \exp(-y - y^2/2)$. Also $\xi e^{-1} = \exp\bigl(\frac{d y - 1}{q - 1}\bigr) = \exp\bigl(y - \frac{y + 1}{q - 1}\bigr)$, and $\xi \le e^{1 + y} \le e + \frac{4 - e}{2\ln 2 - 1} y$ by convexity of $y \mapsto e^{1 + y}$ on $[0, 2\ln 2 - 1]$. Using the rational enclosures $e \in [2.718, 2.7183]$ and $\ln 2 \ge 0.693$, we obtain $(\frac{1}{2} + \frac{1}{e})\xi \le 2.36 + 2.89 y$ and $c^2 \le 16 / (q - 1)^2$. Substituting into \eqref{eq:Phi} and \eqref{eq:H-exp}, the total exponent of $\Phi(d, q, y)$ is at most
+\[
+  -\frac{2}{q} - \frac{2}{q^2} + \frac{1.36}{q - 1} + \frac{16}{(q - 1)^2} + \left(\frac{1.89}{q - 1} y - \frac{y^2}{2}\right)
+  \le -\frac{2}{q} - \frac{2}{q^2} + \frac{1.36}{q - 1} + \frac{17.8}{(q - 1)^2},
+\]
+where we completed the square $\frac{1.89}{q-1} y - \frac{y^2}{2} \le \frac{1.89^2}{2(q-1)^2} \le \frac{1.8}{(q-1)^2}$. Comparing this against $-\frac{1}{9 q}$ gives
+\[
+  -\frac{1}{9 q} - \left(-\frac{2}{q} - \frac{2}{q^2} + \frac{1.36}{q - 1} + \frac{17.8}{(q - 1)^2}\right)
+  = \frac{476 q^3 - 16396 q^2 - 1900 q + 1800}{900 q^2 (q - 1)^2}.
+\]
+Writing $q = 38 + s$ with $s \ge 0$, the numerator expands as
+\[
+  2372848 + 814036\, s + 37868\, s^2 + 476\, s^3 > 0 \qquad \forall s \ge 0.
+\]
+Hence $\Phi(d, q, y) \le e^{-1/(9 q)} \le 1 - \frac{1}{9 q} + \frac{1}{162 q^2} \le 1 - \frac{1}{10 q}$ for all $q \ge 38$.
+
+\paragraph{Part C: Finite range $1 \le d \le 35$ ($3 \le q \le 37$).}
+Since $2\ln 2 - 1 \le 99/256$, we cover $[0, 2\ln 2 - 1]$ by $N = 16$ uniform subintervals $I_k = [\frac{99 k}{4096}, \frac{99(k+1)}{4096}]$ ($0 \le k \le 15$). On $I_k = [a, b]$:
+\begin{itemize}[leftmargin=1.5em]
+  \item $y \mapsto (1 - y)\exp\bigl(\frac{d y}{d + 1}\bigr)$ has derivative $-\frac{1 + d y}{d + 1}\exp\bigl(\frac{d y}{d + 1}\bigr) < 0$, so the prefactor $\frac{d(1 - y)}{q}\xi e^{-1}$ is strictly decreasing and attains its maximum on $I_k$ at the left endpoint $y = a$;
+  \item $y \mapsto c(y) = \xi(y)/(q - 1)$ and $c \mapsto H(c)$ are strictly increasing, so $H(c(y)) \le H(c(b))$ on $I_k$.
+\end{itemize}
+Therefore $\sup_{y \in I_k} \Phi(d, d+2, y) \le G(d, a) H(c(b))$. Evaluating guaranteed rational/fixed-point upper bounds on all $35 \times 16 = 560$ pairs $(d, k)$ (independently verified in \texttt{check.py} via exact \texttt{Fraction} arithmetic and inside the Lean~4.35.0 kernel via pure-$\N$ \texttt{decide} with zero axioms) confirms $\Phi(d, d+2, y) \le 1 - \frac{1}{10(d+2)}$ everywhere, with worst-case margin $+0.003884$ at $d = 6, k = 11$ ($0.983616 \le 0.987500$).
+\end{proof}
+
+%======================================================================
+\section{Proof of Theorem~\ref{thm:ssm}: Simultaneous Rational Interpolation}
+%======================================================================
+
+A second fundamental obstacle in \cite{CLMM2023} was that converting a pointwise Jacobian contraction into a global distance contraction via a one-dimensional potential $\phi$ required $\phi'' \le 0$ so that the metric contraction survives along linear segments. For the natural coloring potential $\phi'(p) = \frac{1}{\sqrt{p}(1 - p)}$, $\phi''(p)$ changes sign at $p = 1/3$, blocking $q = \Delta + 2$ and $q = \Delta + 1$ where marginals reach $1/2$.
+
+We bypass potential concavity \emph{entirely} by constructing an explicit, simultaneous $C^1$ path $p_v(t)$ ($t \in [0, 1]$) on the entire tree, using a single global time parameter $t$ and a pure rational interpolation at the boundary layer!
+
+\begin{lemma}[Rational Base-Layer Interpolation]\label{lem:rat-interp}
+Let $p^{(0)}, p^{(1)} \in [0, 1/2]^q$ be two probability distributions satisfying $\sum_{c=1}^q (-\ln(1 - p^{(j)}_c)) \le 2\ln 2$ ($j = 0, 1$). Define the rational interpolation curve for $t \in [0, 1]$:
+\[
+  p_c(t) \coloneqq \frac{(1 - t)^2\, p^{(0)}_c + t^2\, p^{(1)}_c}{(1 - t)^2 + t^2}.
+\]
+Then $p(0) = p^{(0)}$, $p(1) = p^{(1)}$, $p$ is continuous on $[0, 1]$, and:
+\begin{enumerate}[label=(\roman*)]
+  \item For every $t \in [0, 1]$, $p(t) \in [0, 1/2]^q$, $\sum_c p_c(t) = 1$, and $\sum_c (-\ln(1 - p_c(t))) \le 2\ln 2$.
+  \item For every $t \in (0, 1)$, there exists a Riemannian velocity vector $v(t) \in \R^q$ such that
+  \[
+    p'_c(t) = \sqrt{p_c(t)}\bigl(1 - p_c(t)\bigr) v_c(t) \quad (\forall c), \qquad \text{and} \qquad \sum_{c=1}^q v_c(t)^2 \le 128.
+  \]
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Set $A = (1 - t)^2$, $B = t^2$, $D = A + B = \frac{1}{2} + 2(t - \frac{1}{2})^2 \ge \frac{1}{2}$, and $\lambda = B/D \in [0, 1]$. Then $p_c(t) = (1 - \lambda) p^{(0)}_c + \lambda p^{(1)}_c$. Part~(i) follows immediately from convexity of $x \mapsto -\ln(1 - x)$ on $[0, 1)$.
+
+For part~(ii), fix $t \in (0, 1)$ (so $A, B > 0$). Differentiating yields $p'_c(t) = \frac{2 t(1 - t)(p^{(1)}_c - p^{(0)}_c)}{D^2}$. If $p^{(0)}_c = p^{(1)}_c = 0$, then $p_c(s) \equiv 0$, so $v_c(t) = 0$ satisfies both claims. Otherwise $p_c(t) > 0$ strictly and $1 - p_c(t) \ge 1/2$, so $v_c(t) \coloneqq \frac{p'_c(t)}{\sqrt{p_c(t)}(1 - p_c(t))}$ is well-defined. Writing $\alpha = \sqrt{p^{(0)}_c}$ and $\beta = \sqrt{p^{(1)}_c}$, we have the exact sum-of-squares identity
+\[
+  D(A \alpha^2 + B \beta^2) - A B(\alpha + \beta)^2 = (A \alpha - B \beta)^2 \ge 0.
+\]
+Using $(p^{(1)}_c - p^{(0)}_c)^2 = (\beta - \alpha)^2(\alpha + \beta)^2$ and $4 t^2(1 - t)^2 = 4 A B$, we obtain
+\[
+  v_c(t)^2 = \frac{4(\beta - \alpha)^2\, A B(\alpha + \beta)^2}{D^3 (A \alpha^2 + B \beta^2)(1 - p_c(t))^2}
+  \le \frac{4(\beta - \alpha)^2}{D^2 (1 - p_c(t))^2}
+  \le 64(\beta - \alpha)^2 \le 64\bigl(p^{(0)}_c + p^{(1)}_c\bigr).
+\]
+Summing over $c = 1, \dots, q$ yields $\|v(t)\|_2^2 \le 64(1 + 1) = 128$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:ssm}]
+\emph{Upper bound:} If $r_0 < 2$, then $\max(r_0 - 2, 0) = 0$ and $\dtv(\mu_{T,r}^{\tau_1}, \mu_{T,r}^{\tau_2}) \le 1 \le 12\Delta$. Assume $r_0 = L + 2$ with $L \ge 0$. If the root $r$ is pinned, then $\tau_1(r) = \tau_2(r)$ and $\dtv = 0$. Suppose $r$ is unpinned.
+
+First, an elementary bottom-up induction using Lemma~\ref{lem:diag}(i) shows that for every non-root subtree $T_u$ (where every vertex has $d_w \le \Delta - 1 \le q - 2$ children) and every extendible pinning $\tau$, removing the colors of pinned children leaves $d'_w$ unpinned children and $q'_w \ge q - (d_w - d'_w) \ge d'_w + 2$ available colors. Thus every unpinned non-root vertex $u$ satisfies $\mu_{T_u, u}^\tau(c) \le 1/2$ and $\sum_c (-\ln(1 - \mu_{T_u, u}^\tau(c))) \le 2\ln 2$ (if $d'_w = 0$, the marginal is uniform on $q'_w \ge 2$ colors, and $q'_w(-\ln(1 - 1/q'_w)) \le 2\ln 2$).
+
+Now define the simultaneous curve $p_u(t)$ ($t \in [0, 1]$) inductively on the remaining depth budget $k \in \{0, 1, \dots, L\}$ for all non-root subtrees $T_u$ on which $\tau_1, \tau_2$ agree at distance $< k + 1$ from $u$:
+\begin{itemize}[leftmargin=1.5em]
+  \item If $u$ is pinned to $c_0$ (under both $\tau_1, \tau_2$), set $p_u(t) \equiv e_{c_0}$.
+  \item If $u$ is unpinned and $k = 0$, define $p_u(t)$ by the rational interpolation of Lemma~\ref{lem:rat-interp} between $\mu_{T_u, u}^{\tau_1}$ and $\mu_{T_u, u}^{\tau_2}$.
+  \item If $u$ is unpinned and $k \ge 1$, propagate the child curves via $p_u(t) \coloneqq g(\{p_w(t)\}_{w \text{ child of } u})$.
+\end{itemize}
+By induction on $k = 0, 1, \dots, L$, each unpinned non-root vertex $u$ at budget $k$ admits a \emph{time-independent} constant $\zeta_u \in [0, 2\ln 2 - 1]$ such that $p_u(0) = \mu_{T_u, u}^{\tau_1}$, $p_u(1) = \mu_{T_u, u}^{\tau_2}$, $p_u$ is continuous on $[0, 1]$, $p_u(t)$ remains in $[0, 1/2]^q$ with $\sum_c (-\ln(1 - p_{u,c}(t))) \le 1 + \zeta_u$, and for every $t \in (0, 1)$ there exists $v_u(t) \in \R^q$ satisfying $p'_{u,c}(t) = \sqrt{p_{u,c}(t)}(1 - p_{u,c}(t)) v_{u,c}(t)$ and
+\begin{equation}\label{eq:ind-vel}
+  \frac{1}{1 - \zeta_u}\|v_u(t)\|_2^2 \le \frac{128}{2 - 2\ln 2}\left(1 - \frac{1}{10 q}\right)^k.
+\end{equation}
+Indeed, the base case $k = 0$ is Lemma~\ref{lem:rat-interp} with $\zeta_u = 2\ln 2 - 1$. For $k \ge 1$, pinned children forbid colors outside the available set $F_u$ of size $q'_u \ge d'_u + 2$ identically for all $t \in \R$. If $d'_u = 0$, $p_u(t)$ is constant so $v_u(t) = 0$. If $d'_u \ge 1$, differentiating the product $u_b(s) = \prod_{j \in U_u}(1 - p_{j,b}(s))$ gives $u'_b(t) = -u_b(t)\sum_{j \in U_u}\sqrt{p_{j,b}(t)}\, v_{j,b}(t)$ (with exact cancellation of $1 - p_{j,b}(t)$ and zero division by $p_{j,b}$!), so the quotient rule yields $p'_{u,a}(t) = \sqrt{p_{u,a}(t)}(1 - p_{u,a}(t))\,(J_u^{\mathrm{Riem}}(p(t))(v(t)))_a$ on $a \in F_u$ and $0$ outside $F_u$. Applying Theorem~\ref{thm:jacobian} on $(d'_u, q'_u)$ with $1 - \frac{1}{10 q'_u} \le 1 - \frac{1}{10 q}$ advances \eqref{eq:ind-vel} from $k - 1$ to $k$.
+
+Finally, at the root $r$ (which has $d_r \le \Delta$ children and $q'_r \ge d'_r + 1 \ge 1$ available colors $F_r$), define $g_r(t) = g(\{p_i(t)\}_{i \text{ child of } r})$ with child curves at budget $k = L$. Then $g_r(0) = \mu_{T,r}^{\tau_1}$, $g_r(1) = \mu_{T,r}^{\tau_2}$, and for every $t \in (0, 1)$, letting $s_b = \sum_{j \in U_r} \sqrt{p_{j,b}(t)} v_{j,b}(t)$, we have $g'_{r,a}(t) = g_{r,a}(t)\bigl(-s_a + \sum_{b \in F_r} g_{r,b}(t) s_b\bigr)$ on $F_r$ and $0$ outside $F_r$. Hence
+\begin{align*}
+  \frac{1}{2}\sum_{a=1}^q |g'_{r,a}(t)|
+  &\le \sum_{b \in F_r} g_{r,b}(t) |s_b|
+   \le \sum_{j \in U_r}\sum_{b \in F_r} \bigl(g_{r,b}(t)\sqrt{p_{j,b}(t)}\bigr)|v_{j,b}(t)| \\
+  &\le \sum_{j \in U_r} \sqrt{\frac{1}{2}\sum_{b \in F_r} v_{j,b}(t)^2}
+   \le \Delta \sqrt{\frac{64}{2 - 2\ln 2}\left(1 - \frac{1}{10 q}\right)^L}
+   \le 12\,\Delta \left(\sqrt{1 - \frac{1}{10 q}}\right)^L,
+\end{align*}
+using $\sum_{b} g_{r,b}^2 p_{j,b} \le \frac{1}{2}\sum_b g_{r,b} = \frac{1}{2}$, $1 - \zeta_j \le 1$, and $64/(2 - 2\ln 2) < 128 < 144 = 12^2$. Applying the one-dimensional Mean Value Theorem to $G(t) \coloneqq \frac{1}{2}\sum_{c=1}^q \sigma_c g_{r,c}(t)$ on $[0, 1]$, where $\sigma_c = \mathrm{sgn}(\mu_{T,r}^{\tau_2}(c) - \mu_{T,r}^{\tau_1}(c)) \in \{-1, +1\}$, gives some $t_0 \in (0, 1)$ with
+\[
+  \dtv\bigl(\mu_{T,r}^{\tau_1}, \mu_{T,r}^{\tau_2}\bigr) = G(1) - G(0) = G'(t_0) \le \frac{1}{2}\sum_{c=1}^q |g'_{r,c}(t_0)| \le 12\,\Delta \left(\sqrt{1 - \frac{1}{10 q}}\right)^{r_0 - 2}.
+\]
+
+\emph{Sharpness lower bound ($q = \Delta$):} Fix $\Delta \ge 2$ and $r_0 \ge 1$. Consider the path $v_0 - v_1 - \dots - v_{r_0}$ rooted at $r = v_{r_0}$, and attach $\Delta - 2$ pendant leaves to each vertex $v_1, \dots, v_{r_0}$. This is a finite tree of maximum degree $\Delta$. Pin the $\Delta - 2$ leaves attached to each $v_i$ ($1 \le i \le r_0$) to the $\Delta - 2$ distinct colors $\{2, \dots, \Delta - 1\}$ under both $\tau_1$ and $\tau_2$, and pin $v_0$ to color $0$ under $\tau_1$ and color $1$ under $\tau_2$. Every vertex $v_1, \dots, v_{r_0}$ has effective available list $\{0, 1\}$, so $\tau_1$ and $\tau_2$ each admit a unique proper extension $c^{(b)}(v_k) = (b + k) \bmod 2$ ($b \in \{0, 1\}$). At the root $v_{r_0}$ (distance $r_0$ from the unique disagreement $v_0$), these force opposite colors, giving $\dtv = 1$ for every $r_0 \ge 1$.
+\end{proof}
+
+%======================================================================
+\section{Proof of Theorem~\ref{thm:tid}: Total Influence Decay and Large Girth}\label{sec:tid}
+%======================================================================
+
+\begin{proof}[Proof of Theorem~\ref{thm:tid}]
+\emph{Part (a):} Fix an extendible pinning $\tau$ on $B \subseteq V(T)$, an unpinned root $r$, and a level $\ell \ge 1$. For any unpinned vertex $u \in S_\ell(r)$ whose unique path $r = v_0 - v_1 - \dots - v_\ell = u$ contains no pinned vertex, consider tilting the color of $u$ by an external field $e^{\lambda_u(b_0)}$. By the exact fluctuation--dissipation identity, for every available root color $a \in F_r$ and $b_0 \in [q]$,
+\[
+  \left.\frac{\partial \mu_{T,r}^{(\lambda)}(a)}{\partial \lambda_u(b_0)}\right|_{\lambda = 0}
+  = \mu_{T,r}^\tau(a)\bigl(\mu_{T,u}^{\tau, r \mapsto a}(b_0) - \mu_{T,u}^\tau(b_0)\bigr).
+\]
+On the tree $T$, tilting $u$ only alters the subtree marginal $p_u$ to $p_u^{(\lambda)}(b) \propto p_u(b) e^{\lambda_u(b)}$, whose derivative at $\lambda = 0$ is $\Cov(p_u)_{b, b_0} = p_u(b)(\delta_{b, b_0} - p_u(b_0))$. Propagating along the unique path $u \to \dots \to r$ via the chain rule yields
+\[
+  \mu_{T,r}^\tau(a)\bigl(\mu_{T,u}^{\tau, r \mapsto a}(b_0) - \mu_{T,u}^\tau(b_0)\bigr)
+  = \Bigl(J_{r \leftarrow v_1}\, W_{v_1}^{-1}\, M_{v_1 \leftarrow u}\, W_u\, \Cov(p_u)\Bigr)_{a, b_0},
+\]
+where $W_w = \mathrm{diag}\!\bigl((\sqrt{p_w}(1 - p_w))^{-1}\bigr)$ on $F_w$, $J_{v \leftarrow w} = W_v^{-1} J_{v \leftarrow w}^{\mathrm{Riem}} W_w$ is the unscaled tree-recursion Jacobian, and $M_{v_1 \leftarrow u} = J_{v_1 \leftarrow v_2}^{\mathrm{Riem}} \cdots J_{v_{\ell-1} \leftarrow u}^{\mathrm{Riem}}$ (with $M_{v_1 \leftarrow v_1} = I$).
+
+Observe that the root factor cancels $\mu_{T,r}^\tau(a)$ identically:
+\[
+  \bigl(J_{r \leftarrow v_1} W_{v_1}^{-1}\bigr)_{a, b}
+  = -\frac{\mu_{T,r}^\tau(a)}{1 - p_{v_1}(b)}(\delta_{ab} - \mu_{T,r}^\tau(b))\sqrt{p_{v_1}(b)}(1 - p_{v_1}(b))
+  = \mu_{T,r}^\tau(a)\, y^{(a, v_1)}_b,
+\]
+where $y^{(a, v_1)}_b \coloneqq -(\delta_{ab} - \mu_{T,r}^\tau(b))\sqrt{p_{v_1}(b)}$ satisfies $\|y^{(a, v_1)}\|_2^2 \le (1 - \mu_{T,r}^\tau(a))^2\frac{1}{2} + \sum_{b \neq a}\mu_{T,r}^\tau(b)^2 \frac{1}{2} \le 1$.
+
+For each $u \in S_\ell(r)$, pick signs $\sigma_u \in \{-1, +1\}^q$ aligning with $\mu_{T,u}^{\tau, r \mapsto a} - \mu_{T,u}^\tau$, and set $x_u \coloneqq W_u \Cov(p_u) \sigma_u$. Since $p_u(b) \le 1/2$ and $|\sigma_u(b) - \langle p_u, \sigma_u\rangle| \le 2$, we have
+\[
+  \|x_u\|_2^2 = \sum_{b \in F_u} \frac{p_u(b)}{(1 - p_u(b))^2}\bigl(\sigma_u(b) - \langle p_u, \sigma_u\rangle\bigr)^2 \le 16 \sum_{b \in F_u} p_u(b) = 16.
+\]
+Cancelling $\mu_{T,r}^\tau(a) > 0$ and summing over all $u \in S_\ell(r)$ grouped by the unpinned root children $v_i \in U_r$,
+\[
+  \sum_{u \in S_\ell(r)} 2\,\dtv\bigl(\mu_{T,u}^{\tau, r \mapsto a}, \mu_{T,u}^\tau\bigr)
+  = \sum_{v_i \in U_r} \left\langle y^{(a, v_i)},\, \sum_{u \in S_\ell(r) \cap T_{v_i}} M_{v_i \leftarrow u}\, x_u \right\rangle.
+\]
+By induction along each subtree $T_{v_i}$ via Theorem~\ref{thm:jacobian}(b), $z_{v_i} \coloneqq \sum_{u \in S_\ell(r)\cap T_{v_i}} M_{v_i \leftarrow u} x_u$ satisfies
+\[
+  \|z_{v_i}\|_2^2 \le (1 - \zeta_{v_i})\,\frac{16}{2 - 2\ln 2}\left(1 - \frac{1}{10 q}\right)^{\ell - 1} \le 32\,\rho^{2(\ell - 1)},
+\]
+since $1 - \zeta_w \in [2 - 2\ln 2, 1]$ and $2 - 2\ln 2 > 1/2$. By Cauchy--Schwarz and $|U_r| \le \Delta$,
+\[
+  \sum_{u \in S_\ell(r)} \dtv\bigl(\mu_{T,u}^{\tau, r \mapsto a}, \mu_{T,u}^\tau\bigr) \le \frac{\sqrt{32}}{2}\,\Delta\,\rho^{\ell - 1} \le 3\,\Delta\,\rho^{\ell - 1}.
+\]
+Using $\max_{c_1, c_2} \dtv(\mu_{T,u}^{\tau, r \mapsto c_1}, \mu_{T,u}^{\tau, r \mapsto c_2}) \le 2\sum_{a \in F_r} \dtv(\mu_{T,u}^{\tau, r \mapsto a}, \mu_{T,u}^\tau)$ yields
+\[
+  \sum_{u \in S_\ell(r)} \max_{c_1, c_2 \in \Omega(\mu_{T,r}^\tau)} \dtv\bigl(\mu_{T,u}^{\tau, r \mapsto c_1}, \mu_{T,u}^{\tau, r \mapsto c_2}\bigr) \le 6\, q\,\Delta\,\rho^{\ell - 1}.
+\]
+Since $1 - \rho = \frac{1/(10 q)}{1 + \rho} \ge \frac{1}{20 q}$, summing over all $\ell \ge 0$ bounds every row sum of the pairwise influence matrix (and hence its spectral radius) by $1 + 6 q \Delta / (1 - \rho) \le 1 + 120 q^2 \Delta$.
+
+\emph{Part (b):} We treat $\Delta \ge 3$ and $\Delta = 2$ separately. For $\Delta \ge 3$ and $q \ge \Delta + 1$, we first convert Theorem~\ref{thm:ssm}'s additive total-variation bound into the multiplicative strong spatial mixing condition of \cite[Definition~5.5]{CLMM2023}: for any finite tree $T$ of maximum degree at most $\Delta$, any unpinned vertex $u$, any extendible pinning $\tau$, and any color $c$ not used by a pinned neighbor of $u$, every unpinned child $v_i$ of $u$ (at most $\Delta$ such children) satisfies $p_{v_i}(c) \le 1/2$ by Lemma~\ref{lem:diag}(i) (and the uniform-list base case $1/q' \le 1/2$). Consequently, the unnormalized weight of color $c$ at $u$ is $\prod_i (1 - p_{v_i}(c)) \ge 2^{-\Delta}$ while the normalizing partition function is at most $q$, yielding the uniform positive marginal lower bound
+\[
+  \mu_{T,u}^{\tau}(c) \ge \frac{1}{q\, 2^{\Delta}} \qquad \text{for every available color } c.
+\]
+For any two extendible pinnings $\tau_1, \tau_2$ agreeing at distance strictly less than $r_0 \ge 2$ from $u$, the available color sets at $u$ coincide (with $\mu_{T,u}^{\tau_1}(c) = \mu_{T,u}^{\tau_2}(c) = 0$ on blocked colors), and dividing the additive bound $|\mu_{T,u}^{\tau_1}(c) - \mu_{T,u}^{\tau_2}(c)| \le 2\,\dtv(\mu_{T,u}^{\tau_1}, \mu_{T,u}^{\tau_2}) \le 24\Delta\rho^{r_0 - 2}$ by $\mu_{T,u}^{\tau_2}(c) \ge q^{-1} 2^{-\Delta}$ gives the multiplicative SSM bound $\bigl|\mu_{T,u}^{\tau_1}(c)/\mu_{T,u}^{\tau_2}(c) - 1\bigr| \le 24 q \Delta 2^{\Delta}\rho^{r_0 - 2}$ on every unblocked color $c$. Combining this multiplicative SSM bound with Total Influence Decay from part~(a) satisfies the hypotheses of the local-coupling reduction in \cite[Section~5]{CLMM2023}, yielding $g_0 = g_0(\Delta, q)$ such that proper $q$-colorings on every graph of maximum degree at most $\Delta$ and girth at least $g_0$ are $O_{\Delta,q}(1)$-spectrally independent. When $q \ge \Delta + 2$, the single-site Glauber dynamics is ergodic with uniformly lower-bounded feasible spin marginals, so the local-to-global spectral independence framework gives optimal $O_{\Delta,q}(n\log n)$ mixing.
+
+For $\Delta = 2$, every finite simple graph of maximum degree at most~$2$ is a disjoint union of paths and cycles. For any $q \ge 3$, the one-dimensional coloring transfer matrix $A_{ab} = \mathbf{1}[a \neq b]$ has eigenvalues $q - 1$ (multiplicity~$1$) and $-1$ (multiplicity $q - 1$), giving elementary exact correlation decay $O_q((q - 1)^{-r})$ on all paths and cycles of length at least $g_0(2, q) = 3$, hence uniform $O_q(1)$-spectral independence for all $q \ge 3$; for $q \ge \Delta + 2 = 4$, single-site Glauber dynamics is ergodic on every path and cycle with uniformly lower-bounded marginals, yielding optimal $O_q(n\log n)$ mixing.
+\end{proof}
+
+\begin{remark}[Structural Obstruction for General Graphs with Arbitrary Triangles]\label{rem:triangles}
+Why does Theorem~\ref{thm:ssm} not immediately determine $q_*(\Delta)$ for general graphs containing arbitrary triangles when $\Delta \ge 4$? In the self-avoiding walk (computation-tree) telescoping for a non-tree graph $G$ rooted at $v$ with neighbors $u_1, \dots, u_d$,
+\[
+  p_{G,v}(c) \propto \prod_{i=1}^{d}\bigl(1 - p_{H_{i-1}^{(c)}, u_i}(c)\bigr),
+\]
+the intermediate graph $H_{i-1}^{(c)}$ (in which $u_1, \dots, u_{i-1}$ are pinned to avoid $c$) depends explicitly on the color $c$ whenever edges exist among $u_1, \dots, u_d$ (i.e., triangles at $v$). On cliques or dense neighborhoods, forbidding color $c$ at $u_1, \dots, u_{i-1}$ \emph{increases} $p_{H_{i-1}^{(c)}, u_i}(c)$ simultaneously for every $c$, violating $\sum_{c=1}^q p_{H_{i-1}^{(c)}, u_i}(c) \le 1$ and preventing an $\ell_2$ Jacobian norm from recursing across the $q$ distinct graphs $H_{i-1}^{(c)}$ without losing a factor of $q$. Resolving $q_*(\Delta)$ uniformly on graphs with arbitrary triangles for $\Delta \ge 4$ (beyond the $(2 - 0.002)\Delta$ zero-free bound of \cite{BBR2026}) therefore requires a genuinely multi-graph or complex-analytic mechanism outside the tree recursion.
+\end{remark}
+
+%======================================================================
+\section{Machine Verification (Lean~4.35.0) and Deterministic Checks}\label{sec:lean}
+%======================================================================
+
+The complete formal proof of Theorems~\ref{thm:jacobian} and \ref{thm:ssm} appears in \texttt{TreeColoringSSM.lean} (3,872 lines). It compiles cleanly against Mathlib under pinned \textbf{Lean~4.35.0} (commit \texttt{eb6cafb7290e}; full log in \texttt{lean\_check.txt}) and passes independent kernel replay via \texttt{leanchecker} (\texttt{-\/-verbose}). Table~\ref{tab:lean} lists each verified declaration and its axiom audit.
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\begin{tabular}{@{}lll@{}}
+\toprule
+Paper Result & Declaration (\texttt{PC1542.*}) & Verified Axioms \\
+\midrule
+Lemma~\ref{lem:oblique} & \texttt{oblique\_proj\_norm\_sq} & \texttt{[propext, Classical.choice, Quot.sound]} \\
+Lemma~\ref{lem:kant} & \texttt{kantorovich\_ineq} & \texttt{[propext, Classical.choice, Quot.sound]} \\
+Lemma~\ref{lem:euler-joint} & \texttt{exp\_joint\_bound} & \texttt{[propext, Classical.choice, Quot.sound]} \\
+Prop.~\ref{prop:master} (Part~A) & \texttt{one\_sub\_zDef\_ge\_exp\_neg\_half} & \texttt{[propext, Classical.choice, Quot.sound]} \\
+Prop.~\ref{prop:master} (560 ivls) & \texttt{checkAllFiniteNat\_true} & \emph{none} (pure $\N$ \texttt{decide}) \\
+Prop.~\ref{prop:master} (global) & \texttt{master\_scalar\_contraction} & \texttt{[propext, Classical.choice, Quot.sound]} \\
+Lemma~\ref{lem:diag} & \texttt{sharpened\_marginal\_and\_diag\_bound} & \texttt{[propext, Classical.choice, Quot.sound]} \\
+Theorem~\ref{thm:jacobian} & \texttt{tree\_jacobian\_contraction} & \texttt{[propext, Classical.choice, Quot.sound]} \\
+Theorem~\ref{thm:ssm} (lower) & \texttt{leaf\_pinned\_path\_sharpness} & \texttt{[propext, Classical.choice, Quot.sound]} \\
+Theorem~\ref{thm:ssm} (upper) & \texttt{tree\_strong\_spatial\_mixing} & \texttt{[propext, Classical.choice, Quot.sound]} \\
+\bottomrule
+\end{tabular}
+\caption{Verified Lean~4.35.0 declarations in \texttt{TreeColoringSSM.lean} (zero \texttt{sorry}, zero warnings, zero \texttt{native\_decide}, and \texttt{leanchecker -\/-verbose} exit code~0).}\label{tab:lean}
+\end{table}
+
+In addition, the standalone Python verifier \texttt{check.py} (using only \texttt{fractions.Fraction} and integer arithmetic; output in \texttt{checks.txt}) independently checks:
+\begin{enumerate}[label=(\arabic*)]
+  \item exact rational enclosures $e \in [1957/720, 11743/4320]$, $\ln 2 \in [842/1215, 23581/34020]$, $2\ln 2 - 1 \le 6571/17010 \le 99/256$;
+  \item positivity of $P(u) \ge 328/513 > 0$ on $[0, 1/3]$ and of $N(38 + s) = 2372848 + 814036 s + 37868 s^2 + 476 s^3 > 0$ for all $s \ge 0$;
+  \item all $35 \times 16 = 560$ finite subintervals both in exact \texttt{Fraction} arithmetic (worst margin $+0.003884$ at $d = 6, k = 11$) and in pure-$\N$ fixed-point arithmetic (worst margin $+0.003897$), matching Lean's \texttt{checkAllFiniteNat};
+  \item exact rational tree recursions at $q = \Delta + 1$ for $\Delta \in \{2, 3, 4\}$ confirming exponential TV decay strictly faster than $\sqrt{1 - 1/(10q)}$; and
+  \item brute-force enumeration of leaf-pinned paths at $q = \Delta$ ($\Delta = 2, \dots, 5$, $r = 1, \dots, 7$) confirming unique extendibility and $\dtv = 1$.
+\end{enumerate}
+
+%======================================================================
+\begin{thebibliography}{99}
+\raggedright
+
+\bibitem{BBR2026}
+F.~Bencs, K.~Berrekkal, and G.~Regts,
+\emph{Deterministic approximate counting of colorings with fewer than $2\Delta$ colors via absence of zeros},
+\href{https://arxiv.org/abs/2408.04727}{arXiv:2408.04727}; \emph{TheoretiCS} \textbf{5} (2026).
+
+\bibitem{BobanEtAl2026}
+M.~Boban, X.~Chen, W.~Feng, H.~Guo, J.~Liu, K.~Liu, X.~Yang, and X.~Zhang,
+\emph{Optimal mixing of Glauber dynamics for multi-spin systems near the tree uniqueness threshold},
+\href{https://arxiv.org/abs/2612.26738}{arXiv:2612.26738} (Dec.\ 2026).
+
+\bibitem{CarlsonVigoda2024}
+C.~Carlson and E.~Vigoda,
+\emph{Flip dynamics for sampling colorings: Improving $(11/6 - \varepsilon)$ using a simple metric},
+\href{https://arxiv.org/abs/2407.04870}{arXiv:2407.04870} (2024; v3 Sep.\ 2026).
+
+\bibitem{CLMM2023}
+Z.~Chen, K.~Liu, N.~Mani, and A.~Moitra,
+\emph{Strong spatial mixing for colorings on trees and its algorithmic applications},
+\href{https://arxiv.org/abs/2304.01954}{arXiv:2304.01954} (2023).
+
+\bibitem{EHSV2019}
+C.~Efthymiou, A.~Galanis, T.~P. Hayes, D.~\v{S}tefankovi\v{c}, and E.~Vigoda,
+\emph{Improved strong spatial mixing for colorings on trees},
+\href{https://arxiv.org/abs/1909.07059}{arXiv:1909.07059} (2019).
+
+\bibitem{GeStefankovic2011}
+Q.~Ge and D.~\v{S}tefankovi\v{c},
+\emph{Strong spatial mixing of $q$-colorings on Bethe lattices},
+\href{https://arxiv.org/abs/1102.2886}{arXiv:1102.2886} (2011).
+
+\bibitem{GMP2005}
+L.~A. Goldberg, R.~Martin, and M.~Paterson,
+\emph{Strong spatial mixing with fewer colors for lattice graphs},
+\emph{SIAM J.\ Comput.} (2005).
+
+\bibitem{Jonasson2002}
+J.~Jonasson,
+\emph{Uniqueness of uniform random colorings of regular trees},
+\emph{Statist.\ Probab.\ Lett.} (2002).
+
+\bibitem{LSS2019}
+J.~Liu, A.~Sinclair, and P.~Srivastava,
+\emph{Correlation decay and partition function zeros: Algorithms and phase transitions},
+\href{https://arxiv.org/abs/1906.01228}{arXiv:1906.01228} (2019).
+
+\bibitem{LYZZ2017}
+P.~Lu, K.~Yang, C.~Zhang, and M.~Zhu,
+\emph{An FPTAS for counting proper four-colorings on cubic graphs},
+\href{https://arxiv.org/abs/1611.04100}{arXiv:1611.04100} (2017).
+
+\bibitem{PeledSpinka2020}
+R.~Peled and Y.~Spinka,
+\emph{Three lectures on random proper colorings of $\mathbb{Z}^d$},
+\href{https://arxiv.org/abs/2001.11566}{arXiv:2001.11566} (2020; v2 2022).
+
+\bibitem{ShiShao2026}
+K.~Shi and S.~Shao,
+\emph{A proof of Jerrum's conjecture on graph colorings},
+\texttt{hexagon:2612.00325} (Dec.\ 2026).
+
+\bibitem{Titov2026}
+D.~Titov,
+\emph{Strong spatial mixing and Glauber mixing for colorings on subdivided bounded-degree graphs},
+OpenRSI Physics Commons issue \#611 (Dec.\ 2026).
+
+\bibitem{Yang2026}
+X.~Yang,
+\emph{Glauber dynamics for sampling colorings: Rapid mixing above $(1+1/\mathrm{e})\Delta$ via hidden hard-core models},
+\href{https://arxiv.org/abs/2611.04699}{arXiv:2611.04699} (Nov.\ 2026).
+
+\end{thebibliography}
+
+\end{document}

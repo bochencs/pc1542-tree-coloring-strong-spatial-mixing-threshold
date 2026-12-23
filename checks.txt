@@ -1,0 +1,17 @@
+[PASS] 1. Exact rational enclosures for e, log(2), zmax, and tail constants:
+       e in [1957/720, 11743/4320] subset [2718/1000, 27183/10000]
+       log(2) in [842/1215, 23581/34020] subset [693/1000, 69316/100000]
+       2*log(2)-1 <= 6571/17010 <= 99/256
+[PASS] 2. Exact polynomial positivity for 1 - z(c) >= exp(-c/2) on (0, 1]: min >= 328/513 > 0
+[PASS] 3. Exact infinite tail polynomial N(38+t) = 2372848 + 814036*t + 37868*t^2 + 476*t^3 > 0 for all t >= 0 (q >= 38)
+[PASS] 4. Exact rational verification of all 560 finite subintervals (1 <= d <= 35, N = 16):
+       Worst margin at d=6, k=11: ub=0.983616 <= target=0.987500 (margin = 38836293/10000000000 = 0.003884)
+[PASS] 4b. Pure-Nat fixed-point certification matching Lean `checkAllFiniteNat` (560 intervals, S=10^6):
+       Worst margin at d=6, k=11: ub=0.983603 <= target=0.987500 (margin = 0.003897)
+[PASS] 5. Exact tree recursion & TV decay at sharp threshold q = Delta + 1:
+       Delta=2, q=3: TV(r=2)=0.500000, TV(r=5)=0.061404, TV(r=13)=2.44125717e-04, empirical step ratio=0.499909 <= sqrt(1 - 1/(10*q))=0.983192
+       Delta=3, q=4: TV(r=2)=0.372549, TV(r=5)=0.092265, TV(r=11)=8.46518441e-03, empirical step ratio=0.660105 <= sqrt(1 - 1/(10*q))=0.987421
+       Delta=4, q=5: TV(r=2)=0.301724, TV(r=5)=0.094798, TV(r=8)=4.40285692e-02, empirical step ratio=0.803397 <= sqrt(1 - 1/(10*q))=0.989949
+[PASS] 6. Exact brute-force sharpness check for leaf-pinned paths at q = Delta (Delta=2..5, r=1..7):
+       Unique proper extension for tau_1(v_0)=0 and tau_2(v_0)=1, disjoint colors at v_r => TV = 1.
+ALL EXACT DETERMINISTIC CHECKS PASSED.
